@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Surprise for you</title>
+
+  <!-- Display + UI Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,800;1,600&family=Nunito:wght@400;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Confetti Engine -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+  <style>
+    /* ---------- Design tokens ---------- */
+    :root {
+      --bg-top:        #fdeef2;
+      --bg-bottom:     #f3e6f6;
+      --card:          #ffffff;
+      --ink:           #6e2a3c;
+      --ink-soft:      #8a5563;
+      --rose:          #e07a9c;
+      --rose-deep:     #cf5f85;
+      --lavender:      #b9a8e0;
+      --lavender-ink:  #4a3a6b;
+      --magenta:       #d6006e;
+      --magenta-deep:  #b00159;
+      --line:          #f0dbe4;
+      --focus:         #7a3ce0;
+
+      --display: "Playfair Display", Georgia, "Times New Roman", serif;
+      --ui: "Nunito", ui-rounded, "Segoe UI", system-ui, sans-serif;
+
+      --radius-card: 26px;
+      --radius-pill: 999px;
+      --radius-input: 14px;
+      --shadow-card: 0 24px 60px -20px rgba(110, 42, 60, 0.28);
+      --shadow-pill: 0 10px 22px -8px rgba(207, 95, 133, 0.6);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { height: 100%; }
+
+    body {
+      margin: 0;
+      font-family: var(--ui);
+      color: var(--ink-soft);
+      background: linear-gradient(160deg, var(--bg-top) 0%, var(--bg-bottom) 100%);
+      background-attachment: fixed;
+      min-height: 100%;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .petal {
+      position: fixed;
+      font-size: 20px;
+      opacity: 0.5;
+      pointer-events: none;
+      user-select: none;
+      animation: drift 14s ease-in-out infinite;
+      z-index: 0;
+    }
+    @keyframes drift {
+      0%, 100% { transform: translateY(0) rotate(0deg); }
+      50%      { transform: translateY(-18px) rotate(12deg); }
+    }
+
+    .stage {
+      position: relative;
+      z-index: 1;
+      width: min(560px, 100%);
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-card);
+      padding: 40px 36px;
+      text-align: center;
+    }
+
+    .screen { display: none; }
+    .screen.is-active {
+      display: block;
+      animation: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    h1 {
+      font-family: var(--display);
+      color: var(--ink);
+      font-weight: 800;
+      line-height: 1.15;
+      margin: 14px 0 6px;
+      font-size: clamp(1.55rem, 5vw, 2.1rem);
+    }
+    .subtitle {
+      margin: 4px 0 0;
+      font-size: 0.98rem;
+      color: var(--ink-soft);
+    }
+    .blurb {
+      margin: 12px auto 0;
+      max-width: 42ch;
+      line-height: 1.55;
+      color: var(--ink-soft);
+    }
+
+    .avatar-img-wrap {
+      width: 140px;
+      height: 140px;
+      margin: 0 auto 10px;
+      border-radius: 24px;
+      display: grid;
+      place-items: center;
+      background: #ffffff;
+      padding: 8px;
+      box-shadow: 0 10px 25px rgba(110, 42, 60, 0.08);
+      border: 1px solid var(--line);
+    }
+    .avatar-img-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .glyph {
+      font-size: 34px;
+      line-height: 1;
+    }
+
+    .name-badge-input {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #faf4f6;
+      border: 1.5px dashed var(--rose);
+      border-radius: var(--radius-pill);
+      padding: 6px 16px;
+      margin: 12px auto 6px;
+      max-width: 240px;
+      transition: border-color 0.2s, background-color 0.2s;
+    }
+    .name-badge-input:focus-within {
+      border-color: var(--rose-deep);
+      background: #ffffff;
+      border-style: solid;
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--rose) 25%, transparent);
+    }
+    .name-badge-input span {
+      font-size: 0.9rem;
+    }
+    .name-badge-input input {
+      border: none;
+      outline: none;
+      background: transparent;
+      font-family: var(--ui);
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--ink);
+      width: 100%;
+      text-align: center;
+    }
+    .name-badge-input input::placeholder {
+      color: #b5929d;
+      font-weight: 500;
+    }
+
+    /* Buttons */
+    .btn {
+      font-family: var(--ui);
+      font-weight: 800;
+      border: none;
+      cursor: pointer;
+      border-radius: var(--radius-pill);
+      padding: 15px 34px;
+      font-size: 1.05rem;
+      color: #fff;
+      transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    }
+    .btn:hover { filter: brightness(1.04); transform: translateY(-1px); }
+    .btn:active { transform: translateY(0) scale(0.98); }
+
+    .btn-yes {
+      background: linear-gradient(135deg, var(--rose), var(--rose-deep));
+      box-shadow: var(--shadow-pill);
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #f3aac1, var(--rose-deep));
+      box-shadow: var(--shadow-pill);
+      width: 100%;
+      margin-top: 22px;
+    }
+    .btn-sign {
+      background: linear-gradient(135deg, var(--magenta), var(--magenta-deep));
+      box-shadow: 0 12px 26px -8px rgba(176, 1, 89, 0.65);
+      width: 100%;
+      margin-top: 22px;
+      font-size: 1.05rem;
+    }
+
+    .btn-no {
+      background: linear-gradient(135deg, #c9b8ec, var(--lavender));
+      color: var(--lavender-ink);
+      box-shadow: 0 8px 18px -8px rgba(74, 58, 107, 0.5);
+      z-index: 20;
+      transition: transform 0.15s ease, left 0.12s ease-out, top 0.12s ease-out;
+    }
+    .btn-no.is-loose { position: fixed; }
+
+    .choice-row {
+      display: flex;
+      gap: 16px;
+      justify-content: center;
+      align-items: center;
+      margin-top: 20px;
+      min-height: 60px;
+      flex-wrap: wrap;
+    }
+
+    .textlink {
+      display: inline-block;
+      margin-top: 16px;
+      background: none;
+      border: none;
+      color: var(--ink-soft);
+      font-family: var(--ui);
+      font-size: 0.95rem;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    .textlink:hover { color: var(--ink); }
+
+    .field { text-align: left; margin-top: 20px; }
+    .field label {
+      display: block;
+      font-weight: 800;
+      color: var(--ink);
+      margin-bottom: 8px;
+      font-size: 1rem;
+    }
+    .field input,
+    .field select {
+      width: 100%;
+      font-family: var(--ui);
+      font-size: 1rem;
+      color: var(--ink);
+      padding: 14px 16px;
+      border: 1.5px solid var(--line);
+      border-radius: var(--radius-input);
+      background: #fff;
+    }
+    .field input:focus,
+    .field select:focus {
+      outline: 3px solid color-mix(in srgb, var(--focus) 35%, transparent);
+      border-color: var(--rose);
+    }
+    .hint {
+      margin: 12px 0 0;
+      min-height: 1.2em;
+      color: var(--rose-deep);
+      font-weight: 700;
+      font-size: 0.9rem;
+    }
+
+    .food-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-top: 24px;
+    }
+    .food {
+      border: 2px solid var(--line);
+      background: #fff;
+      border-radius: 18px;
+      padding: 18px 8px 14px;
+      cursor: pointer;
+      font-family: var(--ui);
+      transition: transform 0.15s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .food:hover { transform: translateY(-3px); box-shadow: 0 12px 22px -14px rgba(110,42,60,0.4); }
+    .food:focus-visible { outline: 3px solid color-mix(in srgb, var(--focus) 40%, transparent); }
+    .food .emoji { font-size: 34px; display: block; }
+    .food .name { display: block; margin-top: 8px; font-weight: 700; color: var(--ink); }
+    .food[aria-pressed="true"] {
+      border-color: var(--rose-deep);
+      box-shadow: 0 0 0 4px color-mix(in srgb, var(--rose) 25%, transparent);
+    }
+
+    /* Pinky Promise Contract Box */
+    .contract-box {
+      background: #fffbfa;
+      border: 2px dashed #f0cad5;
+      border-radius: 20px;
+      padding: 20px;
+      margin-top: 20px;
+      text-align: left;
+    }
+    .clause-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 12px;
+      font-size: 0.92rem;
+      line-height: 1.4;
+      color: var(--ink);
+    }
+    .clause-item:last-child {
+      margin-bottom: 0;
+    }
+    .clause-icon {
+      font-size: 1.1rem;
+      line-height: 1.2;
+    }
+
+    .payoff h1 { margin-top: 10px; }
+    .payoff .summary {
+      margin: 18px auto 0;
+      max-width: 36ch;
+      line-height: 1.6;
+      color: var(--ink-soft);
+    }
+    .payoff .summary strong { color: var(--ink); }
+
+    .foot {
+      margin-top: 22px;
+      text-align: center;
+      font-size: 0.85rem;
+      color: color-mix(in srgb, var(--ink-soft) 70%, transparent);
+      position: relative;
+      z-index: 1;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+      }
+    }
+
+    @media (max-width: 420px) {
+      .card { padding: 30px 22px; }
+      .food-grid { gap: 10px; }
+      .food .emoji { font-size: 28px; }
+    }
+  </style>
+</head>
+<body>
+  <span class="petal" style="top:12%; left:8%;  animation-delay:0s;">🌸</span>
+  <span class="petal" style="top:70%; left:14%; animation-delay:2s;">🌷</span>
+  <span class="petal" style="top:22%; right:10%; animation-delay:1s;">🌺</span>
+  <span class="petal" style="top:78%; right:12%; animation-delay:3s;">💗</span>
+
+  <main class="stage">
+    <div class="card">
+
+      <!-- SCREEN 1 — The Ask -->
+      <section class="screen is-active" data-screen="ask" aria-label="The question">
+        <div class="avatar-img-wrap">
+          <img src="./couple.jpeg" alt="Cute couple illustration" onerror="this.onerror=null; this.src='https://i.pinimg.com/736x/8b/62/1f/8b621f37cbdb7fcbebbbe08c7ba2dc2b.jpg';" />
+        </div>
+        
+        <h1>🌸 Do you love me? 🌸</h1>
+
+        <div class="name-badge-input">
+          <span>✨</span>
+          <input type="text" id="visitorName" placeholder="Your name or nickname..." maxlength="30" />
+        </div>
+
+        <div class="choice-row">
+          <button type="button" class="btn btn-yes" data-yes>Yes ♥</button>
+          <button type="button" class="btn btn-no" data-no>no 🐾</button>
+        </div>
+      </section>
+
+      <!-- SCREEN 2 — Scheduling -->
+      <section class="screen" data-screen="when" aria-label="Pick a date and time">
+        <div class="glyph" aria-hidden="true">📅🐾</div>
+        <h1>So... let's go on a date! 💕</h1>
+
+        <div class="field">
+          <label for="day">Pick a day 📅</label>
+          <input type="date" id="day" />
+        </div>
+
+        <div class="field">
+          <label for="time">What time? ⏰</label>
+          <select id="time">
+            <option value="" selected disabled>Select a time…</option>
+            <option value="Brunch 🥐 (11 AM)">Brunch 🥐 (11 AM)</option>
+            <option value="Coffee ☕ (2 PM)">Coffee ☕ (2 PM)</option>
+            <option value="Golden hour 🌇 (5 PM)">Golden hour 🌇 (5 PM)</option>
+            <option value="Dinner 🍷 (7 PM)">Dinner 🍷 (7 PM)</option>
+            <option value="Late night 🌙 (1 AM)">Late night 🌙 (1 AM)</option>
+          </select>
+        </div>
+
+        <p class="hint" data-when-hint aria-live="polite"></p>
+        <button type="button" class="btn btn-primary" data-set-date>set the date! ♥</button>
+      </section>
+
+      <!-- SCREEN 3 — Food Vibe -->
+      <section class="screen" data-screen="food" aria-label="Pick a vibe">
+        <h1>What are we feeling? 🍿✨</h1>
+        <p class="subtitle">pick your vibe</p>
+
+        <div class="food-grid" role="group" aria-label="Date vibe options">
+          <button type="button" class="food" data-food="Pizza 🍕"><span class="emoji">🍕</span><span class="name">Pizza</span></button>
+          <button type="button" class="food" data-food="Sushi 🍣"><span class="emoji">🍣</span><span class="name">Sushi</span></button>
+          <button type="button" class="food" data-food="Burgers 🍔"><span class="emoji">🍔</span><span class="name">Burgers</span></button>
+          <button type="button" class="food" data-food="Movie 🎬"><span class="emoji">🎬</span><span class="name">Movie</span></button>
+          <button type="button" class="food" data-food="Tacos 🌮"><span class="emoji">🌮</span><span class="name">Tacos</span></button>
+          <button type="button" class="food" data-food="Ramen 🍜"><span class="emoji">🍜</span><span class="name">Ramen</span></button>
+        </div>
+
+        <button type="button" class="btn btn-primary" data-lock hidden>lock it in ✨</button>
+      </section>
+
+      <!-- SCREEN 4 — Official Pinky Promise Terms -->
+      <section class="screen" data-screen="contract" aria-label="Pinky Promise Contract">
+        <div class="glyph" aria-hidden="true">📜✨</div>
+        <h1>The Official Pinky Promise™</h1>
+        <p class="blurb">
+          Before we lock this in, you must formally agree to the standard date protocols:
+        </p>
+
+        <div class="contract-box">
+          <div class="clause-item">
+            <span class="clause-icon">🍟</span>
+            <span><strong>Snack Tax:</strong> You may steal up to 40% of my fries or popcorn without penalty.</span>
+          </div>
+          <div class="clause-item">
+            <span class="clause-icon">🎶</span>
+            <span><strong>Aux Cord Privileges:</strong> Valid aux control, but bad songs get skipped.</span>
+          </div>
+          <div class="clause-item">
+            <span class="clause-icon">🚗</span>
+            <span><strong>No Cancellations:</strong> Be ready on time, I'm picking you up.</span>
+          </div>
+        </div>
+
+        <button type="button" class="btn btn-sign" data-sign>I pinky promise &amp; seal the deal 🤙💖</button>
+        <button type="button" class="textlink" data-goback>change options</button>
+      </section>
+
+      <!-- SCREEN 5 — Confirmed Payoff -->
+      <section class="screen payoff" data-screen="done" aria-label="Confirmed">
+        <div class="glyph" aria-hidden="true">💖</div>
+        <h1>It’s Official! 💕</h1>
+        <p class="summary" data-summary></p>
+      </section>
+
+    </div>
+
+    <p class="foot">made with 💕</p>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const DISCORD_WEBHOOK_URLS = [
+        // "YOUR_NEW_DISCORD_WEBHOOK_URL_HERE"
+      ];
+
+      const $  = (sel, root = document) => root.querySelector(sel);
+      const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+      const state = { name: "Someone special", day: "", time: "", food: "" };
+
+      function sanitize(str) {
+        const temp = document.createElement("div");
+        temp.textContent = str;
+        return temp.innerHTML;
+      }
+
+      async function sendNotification(title, description, isFinal = false) {
+        if (!DISCORD_WEBHOOK_URLS.length) return;
+
+        const fields = [];
+        fields.push({ name: "👤 Name", value: state.name, inline: true });
+        if (state.day) fields.push({ name: "📅 Day", value: state.day, inline: true });
+        if (state.time) fields.push({ name: "⏰ Time", value: state.time, inline: true });
+        if (state.food) fields.push({ name: "✨ Choice", value: state.food, inline: true });
+
+        const payload = {
+          username: "Love Alert 💌",
+          embeds: [
+            {
+              title: title,
+              description: description,
+              color: isFinal ? 0xd6006e : 0xe07a9c,
+              fields: fields,
+              footer: { text: "Love & Date Tracker" },
+              timestamp: new Date().toISOString()
+            }
+          ]
+        };
+
+        const requests = DISCORD_WEBHOOK_URLS.map(url =>
+          fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          }).catch(err => console.error(`Webhook error for ${url}:`, err))
+        );
+
+        await Promise.allSettled(requests);
+      }
+
+      const screens = $$("[data-screen]");
+      function showScreen(name) {
+        screens.forEach((s) => s.classList.toggle("is-active", s.dataset.screen === name));
+        const active = screens.find((s) => s.dataset.screen === name);
+        const heading = active && active.querySelector("h1");
+        if (heading) {
+          heading.setAttribute("tabindex", "-1");
+          heading.focus({ preventScroll: true });
+        }
+      }
+
+      /* Screen 1: Runaway No */
+      const noBtn     = $("[data-no]");
+      const yesBtn    = $("[data-yes]");
+      const nameInput = $("#visitorName");
+
+      const noLabels = ["no 🐾", "no? 🥺", "you sure? 🙈", "pleaaase 💔", "wrong button 😤", "catch me 🏃‍♀️"];
+      let noStep = 0;
+      let yesScale = 1;
+
+      function dodge() {
+        noBtn.classList.add("is-loose");
+
+        const pad = 20;
+        const w = noBtn.offsetWidth;
+        const h = noBtn.offsetHeight;
+        const maxX = Math.max(pad, window.innerWidth  - w - pad);
+        const maxY = Math.max(pad, window.innerHeight - h - pad);
+
+        const prev = noBtn.getBoundingClientRect();
+        let x = pad, y = pad;
+        for (let i = 0; i < 8; i++) {
+          x = pad + Math.random() * (maxX - pad);
+          y = pad + Math.random() * (maxY - pad);
+          if (Math.hypot(x - prev.left, y - prev.top) > 140) break;
+        }
+        noBtn.style.left = `${x}px`;
+        noBtn.style.top  = `${y}px`;
+
+        noStep = (noStep + 1) % noLabels.length;
+        noBtn.textContent = noLabels[noStep];
+        yesScale = Math.min(yesScale + 0.08, 1.6);
+        yesBtn.style.transform = `scale(${yesScale})`;
+      }
+
+      noBtn.addEventListener("mouseenter", dodge);
+      noBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); dodge(); });
+      noBtn.addEventListener("click", (e) => { e.preventDefault(); dodge(); });
+      noBtn.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); dodge(); }
+      });
+
+      yesBtn.addEventListener("click", () => {
+        const entered = nameInput.value.trim();
+        if (entered) {
+          state.name = entered;
+        }
+
+        noBtn.classList.remove("is-loose");
+        noBtn.style.cssText = "";
+        yesBtn.style.transform = "";
+        showScreen("when");
+        sendNotification(`✨ ${state.name} said YES! They love you!`, "Moving to the date planning step.");
+      });
+
+      /* Screen 2: Scheduling */
+      const dayInput  = $("#day");
+      const timeInput = $("#time");
+      const whenHint  = $("[data-when-hint]");
+
+      dayInput.min = new Date().toISOString().split("T")[0];
+
+      $("[data-set-date]").addEventListener("click", () => {
+        if (!dayInput.value || !timeInput.value) {
+          whenHint.textContent = "pick a day and a time first 🥺";
+          return;
+        }
+        whenHint.textContent = "";
+        state.day  = formatDay(dayInput.value);
+        state.time = timeInput.value;
+        showScreen("food");
+      });
+
+      function formatDay(iso) {
+        const [y, m, d] = iso.split("-").map(Number);
+        const date = new Date(y, m - 1, d);
+        return date.toLocaleDateString(undefined, {
+          weekday: "long", month: "long", day: "numeric",
+        });
+      }
+
+      /* Screen 3: Food / Vibe */
+      const foods   = $$("[data-food]");
+      const lockBtn = $("[data-lock]");
+
+      foods.forEach((btn) => {
+        btn.setAttribute("aria-pressed", "false");
+        btn.addEventListener("click", () => {
+          foods.forEach((f) => f.setAttribute("aria-pressed", "false"));
+          btn.setAttribute("aria-pressed", "true");
+          state.food = btn.dataset.food;
+          lockBtn.hidden = false;
+        });
+      });
+
+      lockBtn.addEventListener("click", () => showScreen("contract"));
+
+      /* Screen 4: Pinky Promise Agreement */
+      $("[data-goback]").addEventListener("click", () => showScreen("food"));
+
+      $("[data-sign]").addEventListener("click", () => {
+        confetti({
+          particleCount: 130,
+          spread: 85,
+          origin: { y: 0.6 }
+        });
+
+        const safeName = sanitize(state.name);
+        const safeDay  = sanitize(state.day);
+        const safeTime = sanitize(state.time);
+        const safeFood = sanitize(state.food);
+
+        $("[data-summary]").innerHTML =
+          `Contract sealed by <strong>${safeName}</strong> 🤙💕<br><br>` +
+          `See you <strong>${safeDay}</strong> at <strong>${safeTime}</strong> for <strong>${safeFood}</strong>. Don't forget your pinky promise! 🥂🚗`;
+        
+        showScreen("done");
+        sendNotification(`🎉 Pinky Promise Sealed by ${state.name}!`, "Completed date scheduling and pinky promise agreement.", true);
+      });
+    })();
+  </script>
+</body>
+</html>
